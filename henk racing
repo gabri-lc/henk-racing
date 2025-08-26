@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Henk Racing Online</title>
+<style>
+body { margin:0; font-family:Arial,sans-serif; overflow:hidden; background:#87CEEB; }
+canvas { display:block; }
+#ui { position:absolute; top:10px; left:10px; background:rgba(255,255,255,0.7); padding:10px; border-radius:10px; }
+button { margin:5px; padding:10px; font-size:16px; }
+#leaderboard { position:absolute; top:10px; right:10px; background:rgba(255,255,255,0.7); padding:10px; border-radius:10px; max-width:200px; }
+</style>
+</head>
+<body>
+<div id="ui">
+Score P1: <span id="score1">0</span> | Levens P1: <span id="lives1">3</span><br>
+Score P2: <span id="score2">0</span> | Levens P2: <span id="lives2">3</span><br>
+<button onclick="resetGame()">Reset Game</button>
+</div>
+<canvas id="gameCanvas"></canvas>
+
+<script>
+// --- Canvas ---
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// --- Players ---
+let player1 = { x: canvas.width/3, y: canvas.height-150, width:50, height:100, speed:10, lives:3, score:0, color:"blue" };
+let player2 = { x: canvas.width*2/3, y: canvas.height-150, width:50, height:100, speed:10, lives:3, score:0, color:"red" };
+
+// Obstacles and powerups
+let obstacles = [];
+let powerups = [];
+let gameOver = false;
+
+// Controls
+let keys = {};
+document.addEventListener("keydown", e=>keys[e.key]=true);
+document.addEventListener("keyup", e=>keys[e.key]=false);
+
+// Collision helpers
+function collision(a,b){ return a.x<a.x+b.width && a.x+a.width>b.x && a.y<a.y+b.height && a.y+a.height>b.y; }
+function collisionCircle(a,c){ const dx=(a.x+a.width/2)-(c.x+c.size/2); const dy=(a.y+a.height/2)-(c.y+c.size/2); return Math.sqrt(dx*dx+dy*dy)<c.size/2+Math.max(a.width,a.height)/2; }
+
+// Game loop
+function gameLoop(){
+  if(gameOver) return;
+  ctx.fillStyle="#228B22"; ctx.fillRect(0,0,canvas.width,canvas.height); // Track
+
+  // Movement
+  if(keys["ArrowLeft"] && player1.x>0) player1.x-=player1.speed;
+  if(keys["ArrowRight"] && player1.x+player1.width<canvas.width) player1.x+=player1.speed;
+  if(keys["a"] && player2.x>0) player2.x-=player2.speed;
+  if(keys["d"] && player2.x+player2.width<canvas.width) player2.x+=player2.speed;
+
+  // Spawn obstacles
+  if(Math.random()<0.02) obstacles.push({ x:Math.random()*(canvas.width-50), y:-100, width:50, height:100, speed:5 });
+  if(Math.random()<0.005) powerups.push({ x:Math.random()*(canvas.width-30), y:-50, size:30 });
+
+  // Draw/update obstacles
+  obstacles.forEach((o,i)=>{
+    o.y+=o.speed; ctx.fillStyle="red"; ctx.fillRect(o.x,o.y,o.width,o.height);
+    [player1,player2].forEach((p,pi)=>{
+      if(collision(p,o)){ p.lives--; obstacles.splice(i,1); if(p.lives<=0){ gameOver=true; alert("Game Over!"); } document.getElementById("lives"+(pi+1)).textContent=p.lives; }
+    });
+    if(o.y>canvas.height) { obstacles.splice(i,1); [player1,player2].forEach((p,pi)=>{ p.score++; document.getElementById("score"+(pi+1)).textContent=p.score; }); }
+  });
+
+  // Draw/update powerups
+  powerups.forEach((p,i)=>{
+    p.y+=3; ctx.fillStyle="gold"; ctx.beginPath(); ctx.arc(p.x+p.size/2,p.y+p.size/2,p.size/2,0,Math.PI*2); ctx.fill();
+    [player1,player2].forEach(ply=>{ if(collisionCircle(ply,p)){ ply.speed+=5; setTimeout(()=>ply.speed-=5,2000); powerups.splice(i,1); } });
+    if(p.y>canvas.height) powerups.splice(i,1);
+  });
+
+  // Draw players
+  ctx.fillStyle=player1.color; ctx.fillRect(player1.x,player1.y,player1.width,player1.height);
+  ctx.fillStyle=player2.color; ctx.fillRect(player2.x,player2.y,player2.width,player2.height);
+
+  requestAnimationFrame(gameLoop);
+}
+
+// Reset
+function resetGame(){ obstacles=[]; powerups=[]; player1.score=0; player2.score=0; player1.lives=3; player2.lives=3; gameOver=false; document.getElementById("score1").textContent=0; document.getElementById("score2").textContent=0; document.getElementById("lives1").textContent=3; document.getElementById("lives2").textContent=3; gameLoop(); }
+
+// Start
+gameLoop();
+</script>
+</body>
+</html>
